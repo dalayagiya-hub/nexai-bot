@@ -1,0 +1,42 @@
+import os, json, urllib.request, uuid
+BOT_TOKEN=os.environ["BOT_TOKEN"]; TV_KEY=os.environ["TOOLVERIO_KEY"]; ADMIN_ID=int(os.environ.get("ADMIN_ID","0"))
+SELL={"p30":5.38,"p29":1.70,"p68":0.99,"p71":1.44,"p72":0.90,"p73":2.81,"p65":1.98,"p76":6.19,"p18":1.94,"p63":7.15,"p33":1.62,"p39":3.11,"p35":1.06,"p51":0.47,"p75":2.38,"p27":0.97,"p25":8.99,"p55":0.53,"p21":0.06}
+def tg(method,data):
+    req=urllib.request.Request(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
+    return json.load(urllib.request.urlopen(req,timeout=30))
+def tv(path,method="GET",body=None,idem=None):
+    h={"Authorization":f"Bearer {TV_KEY}","Content-Type":"application/json"}
+    if idem: h["Idempotency-Key"]=idem
+    req=urllib.request.Request("https://api.toolverio.com"+path,data=json.dumps(body).encode() if body else None,headers=h,method=method)
+    return json.load(urllib.request.urlopen(req,timeout=30))
+def products():
+    return [p for p in tv("/v1/products")["products"] if p["id"] in SELL and p.get("in_stock")]
+pending={}
+def main():
+    offset=0
+    while True:
+        ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
+        for u in ups:
+            offset=u["update_id"]+1
+            msg=u.get("message") or {}
+            cb=u.get("callback_query") or {}
+            if cb:
+                data=cb["data"]; chat=cb["message"]["chat"]["id"]; user=cb["from"]
+                if data.startswith("buy:"):
+                    pid=data[4:]; p=[x for x in products() if x["id"]==pid][0]
+                    oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username","")}
+                    tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Binance Pay / USDT, then send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
+                elif data.startswith("approve:") and user["id"]==ADMIN_ID:
+                    oid=data[8:]; o=pending.get(oid)
+                    if o:
+                        r=tv("/v1/orders","POST",{"product_id":o["pid"],"quantity":1},idem=oid)
+                        tg("sendMessage",{"chat_id":o["chat"],"text":f"Delivered:\n{json.dumps(r)[:3000]}"})
+                        tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
+                tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
+            elif msg.get("text","").startswith("/start"):
+                kb=[[{"text":f"{p['name'][:40]} - ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
+                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Welcome to NexAI Store\nAI tools at low prices. Delivery after payment is confirmed.","reply_markup":{"inline_keyboard":kb}})
+            elif msg.get("photo") and ADMIN_ID:
+                tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
+if __name__=="__main__": main()
