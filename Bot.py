@@ -17,7 +17,9 @@ def main():
     except: pass
     offset=0
     while True:
-        ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
+        try: ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
+        except Exception:
+            import time; time.sleep(5); continue
         for u in ups:
             offset=u["update_id"]+1
             msg=u.get("message") or {}
