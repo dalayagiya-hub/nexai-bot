@@ -38,10 +38,12 @@ def main():
                         items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
                         tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
                 tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
-            elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop"):
+            elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
                 kb=[[{"text":f"{p['name'][:40]} - ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
-                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🔥🛒 Shop"},{"text":"💎💬 Support"}]],"resize_keyboard":True}})
+                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
+            elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API"):
+                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":msg["text"]+"\nComing soon.\nSupport: @JLX1290"})
             elif msg.get("text")=="/post" and msg["from"]["id"]==ADMIN_ID:
                 kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot"}]]
                 tg("sendMessage",{"chat_id":"@NexAIHubStore","text":"🔥 NexAI Store\n\n✨ Gemini Plus 12M - $1.98\n✨ Claude API $500 - $5.38\n✨ CapCut Pro 1600cr - $2.81\n✨ Veo3 45K - $6.19\n\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":kb}})
