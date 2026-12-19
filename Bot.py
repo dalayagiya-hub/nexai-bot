@@ -40,6 +40,9 @@ def main():
                 kb=[[{"text":f"{p['name'][:40]} - ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛒 Shop"},{"text":"💬 Support"}]],"resize_keyboard":True}})
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
+            elif msg.get("text")=="/post" and msg["from"]["id"]==ADMIN_ID:
+                kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot"}]]
+                tg("sendMessage",{"chat_id":"@NexAIHubStore","text":"🔥 NexAI Store\n\n✨ Gemini Plus 12M - $1.98\n✨ Claude API $500 - $5.38\n✨ CapCut Pro 1600cr - $2.81\n✨ Veo3 45K - $6.19\n\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":kb}})
             elif msg.get("text") in ("💬 Support","/support"):
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Support: @JLX1290\nChannel: t.me/NexAIHubStore"})
             elif msg.get("photo") and ADMIN_ID:
