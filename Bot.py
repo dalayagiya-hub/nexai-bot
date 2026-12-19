@@ -34,9 +34,12 @@ def main():
                         items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
                         tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
                 tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
-            elif msg.get("text","").startswith("/start"):
-                kb=[[{"text":f"{p['name'][:40]} — ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
-                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Welcome to NexAI Store\nAI tools at low prices. Delivery after payment is confirmed.","reply_markup":{"inline_keyboard":kb}})
+            elif msg.get("text","").startswith("/start") or msg.get("text")=="🛒 Shop":
+                kb=[[{"text":f"{p['name'][:40]} - ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
+                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛒 Shop"},{"text":"💬 Support"}]],"resize_keyboard":True}})
+                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
+            elif msg.get("text")=="💬 Support":
+                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Support: @JLX1290\nChannel: t.me/NexAIHubStore"})
             elif msg.get("photo") and ADMIN_ID:
                 tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
 if __name__=="__main__": main()
