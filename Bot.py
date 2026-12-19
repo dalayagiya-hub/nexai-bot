@@ -21,6 +21,16 @@ def smf_order(pid,oid):
     req=urllib.request.Request("https://shop.smfollows.com/api/v1/orders/create",data=json.dumps({"product_id":int(pid),"quantity":1,"request_id":oid}).encode(),headers={"Authorization":f"Bearer {SMF_KEY}","Content-Type":"application/json","User-Agent":"Mozilla/5.0"},method="POST")
     return json.load(urllib.request.urlopen(req,timeout=60))
 pending={}
+import os as _os
+def load_users():
+    try: return set(json.load(open("users.json")))
+    except Exception: return set()
+def save_user(uid):
+    u=load_users()
+    if uid not in u:
+        u.add(uid)
+        try: json.dump(list(u),open("users.json","w"))
+        except Exception: pass
 def handle(u):
     offset=u["update_id"]+1
     msg=u.get("message") or {}
@@ -80,6 +90,7 @@ def handle(u):
             ps=[x for x in products() if x["id"]==param]; n=ps[0]["name"] if ps else param; pr=SELL[param]
             tg("sendMessage",{"chat_id":cid,"text":f"✨ {n}\n💵 Price: ${pr:.2f}\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":[[{"text":"🛒 Buy now","callback_data":f"buy:{param}","style":"success"}]]}})
     elif msg.get("text","").startswith(("/start","/menu","/products")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
+        save_user(msg["from"]["id"])
         kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
@@ -102,7 +113,7 @@ def handle(u):
         for x in products():
             pr=SELL[x["id"]]; st=int(x.get("stock") or 0)
             kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}]]
-            tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {x['name']}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}}); count+=1; time.sleep(1)
+            broadcast(f"🔥 Restocked!\n\n✨ {x['name']}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb); count+=1; time.sleep(1)
         try:
             req=urllib.request.Request("https://shop.smfollows.com/api/v1/products",headers={"Authorization":f"Bearer {SMF_KEY}","User-Agent":"Mozilla/5.0"})
             data=json.load(urllib.request.urlopen(req,timeout=60)); items=data if isinstance(data,list) else data.get("products",data.get("data",[]))
@@ -111,7 +122,7 @@ def handle(u):
                 if pid in SMF and st>0:
                     n,pr,c=SMF[pid]
                     kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}]]
-                    tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {n}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}}); count+=1; time.sleep(1)
+                    broadcast(f"🔥 Restocked!\n\n✨ {n}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb); count+=1; time.sleep(1)
         except Exception as e: print("postall smf",e)
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":f"✅ {count} product posts channel ekata damma bn."})
     elif msg.get("text")=="/post" and msg["from"]["id"]==ADMIN_ID:
@@ -122,6 +133,10 @@ def handle(u):
     elif msg.get("photo") and ADMIN_ID:
         tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
 
+def broadcast(text,kb):
+    tg("sendMessage",{"chat_id":"@NexAIHubStore","text":text,"reply_markup":{"inline_keyboard":kb}})
+    for uid in load_users():
+        tg("sendMessage",{"chat_id":uid,"text":text,"reply_markup":{"inline_keyboard":kb}})
 def restock_loop():
     prev={}
     while True:
@@ -132,7 +147,7 @@ def restock_loop():
                     st=int(x.get("stock") or 0); cur[x["id"]]=st
                     if x["id"] in prev and st>prev[x["id"]]:
                         kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}]]
-                        tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {x['name']}\n➕ Added: {st-prev[x['id']]}\n📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
+                        broadcast(f"🔥 Restocked!\n\n✨ {x['name']}\n➕ Added: {st-prev[x['id']]}\n📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb)
             try:
                 req=urllib.request.Request("https://shop.smfollows.com/api/v1/products",headers={"Authorization":f"Bearer {SMF_KEY}","User-Agent":"Mozilla/5.0"})
                 data=json.load(urllib.request.urlopen(req,timeout=60))
@@ -144,7 +159,7 @@ def restock_loop():
                         if key in prev and st>prev[key]:
                             n,pr,c=SMF[pid]
                             kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}]]
-                            tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {n}\n➕ Added: {st-prev[key]}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
+                            broadcast(f"🔥 Restocked!\n\n✨ {n}\n➕ Added: {st-prev[key]}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb)
             except Exception as e: print("smf restock error",e)
             prev=cur
         except Exception as e: print("restock error",e)
