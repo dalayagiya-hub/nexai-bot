@@ -31,7 +31,7 @@ def main():
                     oid=data[8:]; o=pending.get(oid)
                     if o:
                         r=tv("/v1/orders","POST",{"product_id":o["pid"],"quantity":1},idem=oid)
-                        tg("sendMessage",{"chat_id":o["chat"],"text":f"Delivered:\n{json.dumps(r)[:3000]}"})
+                        items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
                         tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
                 tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
             elif msg.get("text","").startswith("/start"):
