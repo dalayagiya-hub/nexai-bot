@@ -112,7 +112,7 @@ def restock_loop():
                 if x["id"] in SELL:
                     st=int(x.get("stock") or 0); cur[x["id"]]=st
                     if x["id"] in prev and st>prev[x["id"]]:
-                        kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
+                        kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}]]
                         tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {x['name']}\n➕ Added: {st-prev[x['id']]}\n📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f} (Rs. {SELL[x['id']]*333:.0f})\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
             try:
                 req=urllib.request.Request("https://shop.smfollows.com/api/v1/products",headers={"Authorization":f"Bearer {SMF_KEY}","User-Agent":"Mozilla/5.0"})
