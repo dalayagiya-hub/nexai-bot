@@ -71,6 +71,14 @@ def handle(u):
                     items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
                 tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
         tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
+    elif msg.get("text","").startswith("/start buy_"):
+        param=msg["text"].split("buy_",1)[1].strip(); cid=msg["chat"]["id"]
+        if param.startswith("smf") and int(param[3:]) in SMF:
+            pid=int(param[3:]); n,pr,c=SMF[pid]
+            tg("sendMessage",{"chat_id":cid,"text":f"✨ {n}\n💵 Price: ${pr:.2f} (Rs. {pr*333:.0f})\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":[[{"text":"🛒 Buy now","callback_data":f"sbuy:{pid}","style":"success"}]]}})
+        elif param in SELL:
+            ps=[x for x in products() if x["id"]==param]; n=ps[0]["name"] if ps else param; pr=SELL[param]
+            tg("sendMessage",{"chat_id":cid,"text":f"✨ {n}\n💵 Price: ${pr:.2f} (Rs. {pr*333:.0f})\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":[[{"text":"🛒 Buy now","callback_data":f"buy:{param}","style":"success"}]]}})
     elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
         kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
@@ -116,7 +124,7 @@ def restock_loop():
                         st=int(x.get("stock") or 0); key=f"smf{pid}"; cur[key]=st
                         if key in prev and st>prev[key]:
                             n,pr,c=SMF[pid]
-                            kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
+                            kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}]]
                             tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {n}\n➕ Added: {st-prev[key]}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f} (Rs. {pr*333:.0f})\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
             except Exception as e: print("smf restock error",e)
             prev=cur
