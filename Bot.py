@@ -110,7 +110,7 @@ def restock_loop():
         except Exception as e: print("restock error",e)
         time.sleep(600)
 def main():
-    try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
+    try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyDescription",{"description":"NexAI Hub Store - Buy ChatGPT Plus, Gemini Plus, CapCut Pro, Claude API, Canva Pro, Spotify Premium, VPN and AI tools. Instant delivery after payment. Cheap digital subscriptions and premium accounts."}); tg("setMyShortDescription",{"short_description":"ChatGPT, Gemini, CapCut, Claude, Canva, Spotify - cheap AI tools, instant delivery"}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
     except: pass
     threading.Thread(target=restock_loop,daemon=True).start()
     offset=0
