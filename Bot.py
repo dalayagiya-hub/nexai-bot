@@ -13,6 +13,8 @@ def products():
     return [p for p in tv("/v1/products")["products"] if p["id"] in SELL and p.get("in_stock")]
 pending={}
 def main():
+    try: tg("setMyCommands",{"commands":[{"command":"start","description":"🛒 Shop"},{"command":"support","description":"💬 Support"}]})
+    except: pass
     offset=0
     while True:
         ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
@@ -38,7 +40,7 @@ def main():
                 kb=[[{"text":f"{p['name'][:40]} - ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛒 Shop"},{"text":"💬 Support"}]],"resize_keyboard":True}})
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
-            elif msg.get("text")=="💬 Support":
+            elif msg.get("text") in ("💬 Support","/support"):
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Support: @JLX1290\nChannel: t.me/NexAIHubStore"})
             elif msg.get("photo") and ADMIN_ID:
                 tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
