@@ -108,6 +108,10 @@ def handle(u):
         elif t=="🎁 Refer & Earn": txt=f"🎁 Refer & Earn\nYour link:\nhttps://t.me/NexAIHubStoreBot?start=ref{u['id']}\nShare it with friends."
         else: txt="🔗 API\nAPI access for resellers.\nContact support: @JLX1290"
         tg("sendMessage",{"chat_id":cid,"text":txt})
+    elif msg.get("text")=="/cleanup" and msg["from"]["id"]==ADMIN_ID:
+        for mid in [25,27,29,31,33,35,37,39]:
+            tg("deleteMessage",{"chat_id":"@NexAIHubStore","message_id":mid})
+        tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"✅ Duplicate post 8 ain kala bn."})
     elif msg.get("text")=="/postall" and msg["from"]["id"]==ADMIN_ID:
         count=0
         for x in products():
