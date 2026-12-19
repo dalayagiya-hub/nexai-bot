@@ -45,8 +45,8 @@ def main():
             elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API"):
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":msg["text"]+"\nComing soon.\nSupport: @JLX1290"})
             elif msg.get("text")=="/post" and msg["from"]["id"]==ADMIN_ID:
-                kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot"}]]
-                tg("sendMessage",{"chat_id":"@NexAIHubStore","text":"🔥 NexAI Store\n\n✨ Gemini Plus 12M - $1.98\n✨ Claude API $500 - $5.38\n✨ CapCut Pro 1600cr - $2.81\n✨ Veo3 45K - $6.19\n\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":kb}})
+                kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
+                tg("sendMessage",{"chat_id":"@NexAIHubStore","text":"🔥 Restocked!\n\n✨ Gemini Plus 12M\n📦 Current stock: available\n💵 Price: $1.98\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
             elif msg.get("text") in ("💬 Support","💎💬 Support","/support"):
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Support: @JLX1290\nChannel: t.me/NexAIHubStore"})
             elif msg.get("photo") and ADMIN_ID:
