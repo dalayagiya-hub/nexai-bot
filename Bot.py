@@ -1,5 +1,5 @@
 import os, json, urllib.request, uuid
-BOT_TOKEN=os.environ["BOT_TOKEN"]; TV_KEY=os.environ["TOOLVERIO_KEY"]; ADMIN_ID=int(os.environ.get("ADMIN_ID","0"))
+BOT_TOKEN=os.environ["BOT_TOKEN"]; TV_KEY=os.environ["TOOLVERIO_KEY"]; RN_KEY=os.environ.get("RENQIS_KEY",""); ADMIN_ID=int(os.environ.get("ADMIN_ID","0"))
 SELL={"p30":5.38,"p29":1.70,"p68":0.99,"p71":1.44,"p72":0.90,"p73":2.81,"p65":1.98,"p76":6.19,"p18":1.94,"p63":7.15,"p33":1.62,"p39":3.11,"p35":1.06,"p51":0.47,"p75":2.38,"p27":0.97,"p25":8.99,"p55":0.53,"p21":0.06}
 def tg(method,data):
     req=urllib.request.Request(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
@@ -11,6 +11,10 @@ def tv(path,method="GET",body=None,idem=None):
     return json.load(urllib.request.urlopen(req,timeout=30))
 def products():
     return [p for p in tv("/v1/products")["products"] if p["id"] in SELL and p.get("in_stock")]
+def rn_products():
+    if not RN_KEY: return []
+    req=urllib.request.Request("https://api.renqis.online/api/reseller/v1/products",headers={"X-API-Key":RN_KEY,"User-Agent":"Mozilla/5.0"})
+    return [x for x in json.load(urllib.request.urlopen(req,timeout=30)).get("products",[]) if x.get("inStock")]
 pending={}
 def main():
     try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
@@ -26,7 +30,19 @@ def main():
             cb=u.get("callback_query") or {}
             if cb:
                 data=cb["data"]; chat=cb["message"]["chat"]["id"]; user=cb["from"]
-                if data.startswith("buy:"):
+                if data.startswith("cat:"):
+                    cat=data[4:]; items=[]
+                    for x in rn_products():
+                        if cat=="all" or cat in x["name"].lower(): items.append((x["name"],round(float(x["price"])*1.2,2),f"rbuy:{x['productId']}"))
+                    kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:30]]
+                    kb.append([{"text":"⬅️ Back","callback_data":"cat:all"}])
+                    tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
+                elif data.startswith("rbuy:"):
+                    pid=data[5:]; x=[y for y in rn_products() if str(y["productId"])==pid][0]; price=round(float(x["price"])*1.2,2)
+                    oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":x["name"],"status":"Waiting payment","supplier":"renqis"}
+                    tg("sendMessage",{"chat_id":chat,"text":f"{x['name']}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {x['name']} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
+                elif data.startswith("buy:"):
                     pid=data[4:]; p=[x for x in products() if x["id"]==pid][0]
                     oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username","")}
                     tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
@@ -34,8 +50,13 @@ def main():
                 elif data.startswith("approve:") and user["id"]==ADMIN_ID:
                     oid=data[8:]; o=pending.get(oid)
                     if o:
-                        r=tv("/v1/orders","POST",{"product_id":o["pid"],"quantity":1},idem=oid)
-                        items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
+                        if o.get("supplier")=="renqis":
+                            req=urllib.request.Request("https://api.renqis.online/api/reseller/v1/orders",data=json.dumps({"productId":int(o["pid"]),"quantity":1}).encode(),headers={"X-API-Key":RN_KEY,"Content-Type":"application/json","X-Idempotency-Key":oid,"User-Agent":"Mozilla/5.0"},method="POST")
+                            r=json.load(urllib.request.urlopen(req,timeout=30)); val=r.get("order",{}).get("value","")
+                            tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
+                        else:
+                            r=tv("/v1/orders","POST",{"product_id":o["pid"],"quantity":1},idem=oid)
+                            items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
                         tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
                 tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
             elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
