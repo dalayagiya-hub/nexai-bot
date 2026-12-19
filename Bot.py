@@ -3,7 +3,8 @@ BOT_TOKEN=os.environ["BOT_TOKEN"]; TV_KEY=os.environ["TOOLVERIO_KEY"]; RN_KEY=os
 SELL={"p30":5.38,"p29":1.70,"p68":0.99,"p71":1.44,"p72":0.90,"p73":2.81,"p65":1.98,"p76":6.19,"p18":1.94,"p63":7.15,"p33":1.62,"p39":3.11,"p35":1.06,"p51":0.47,"p75":2.38,"p27":0.97,"p25":8.99,"p55":0.53,"p21":0.06}
 def tg(method,data):
     req=urllib.request.Request(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
-    return json.load(urllib.request.urlopen(req,timeout=30))
+    try: return json.load(urllib.request.urlopen(req,timeout=30))
+    except Exception: return {}
 def tv(path,method="GET",body=None,idem=None):
     h={"Authorization":f"Bearer {TV_KEY}","Content-Type":"application/json"}
     if idem: h["Idempotency-Key"]=idem
@@ -20,6 +21,79 @@ def smf_order(pid,oid):
     req=urllib.request.Request("https://shop.smfollows.com/api/v1/orders/create",data=json.dumps({"product_id":int(pid),"quantity":1,"request_id":oid}).encode(),headers={"Authorization":f"Bearer {SMF_KEY}","Content-Type":"application/json","User-Agent":"Mozilla/5.0"},method="POST")
     return json.load(urllib.request.urlopen(req,timeout=60))
 pending={}
+def handle(u):
+    offset=u["update_id"]+1
+    msg=u.get("message") or {}
+    cb=u.get("callback_query") or {}
+    if cb:
+        data=cb["data"]; chat=cb["message"]["chat"]["id"]; user=cb["from"]
+        if data.startswith("cat:"):
+            cat=data[4:]; items=[]
+            pass
+            if cat=="all":
+                for x in products(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
+                for pid,(n,pr,c) in SMF.items(): items.append((n,pr,f"sbuy:{pid}"))
+            else:
+                for pid,(n,pr,c) in SMF.items():
+                    if c==cat: items.append((n,pr,f"sbuy:{pid}"))
+                for x in products():
+                    if cat in x["name"].lower(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
+            kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:60]]
+            kb.append([{"text":"⬅️ Back","callback_data":"cat:all"}])
+            tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
+        elif data.startswith("sbuy:"):
+            pid=int(data[5:]); n,price,c=SMF[pid]
+            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"smf"}
+            tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
+        elif data.startswith("rbuy:"):
+            pid=data[5:]; xs=[y for y in rn_products() if str(y["productId"])==pid]; x=xs[0] if xs else {"name":"Out of stock","price":0}; price=round(float(x["price"])*1.2,2)
+            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":x["name"],"status":"Waiting payment","supplier":"renqis"}
+            tg("sendMessage",{"chat_id":chat,"text":f"{x['name']}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {x['name']} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
+        elif data.startswith("buy:"):
+            pid=data[4:]; ps=[x for x in products() if x["id"]==pid]; p=ps[0] if ps else {"name":"Out of stock"}
+            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username","")}
+            tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}" ,"reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
+        elif data.startswith("approve:") and user["id"]==ADMIN_ID:
+            oid=data[8:]; o=pending.get(oid)
+            if o:
+                if o.get("supplier")=="smf":
+                    r=smf_order(o["pid"],oid); val=r.get("delivered_info") or "\n".join(r.get("delivered_items",[])) or str(r)
+                    tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
+                elif o.get("supplier")=="renqis":
+                    req=urllib.request.Request("https://api.renqis.online/api/reseller/v1/orders",data=json.dumps({"productId":int(o["pid"]),"quantity":1}).encode(),headers={"X-API-Key":RN_KEY,"Content-Type":"application/json","X-Idempotency-Key":oid,"User-Agent":"Mozilla/5.0"},method="POST")
+                    r=json.load(urllib.request.urlopen(req,timeout=30)); val=r.get("order",{}).get("value","")
+                    tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
+                else:
+                    r=tv("/v1/orders","POST",{"product_id":o["pid"],"quantity":1},idem=oid)
+                    items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
+                tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
+        tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
+    elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
+        kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
+        tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
+        tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
+    elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API"):
+        u=msg["from"]; t=msg["text"]; cid=msg["chat"]["id"]
+        mine=[o for o in pending.values() if o["chat"]==cid]
+        if t=="💰 Wallet": txt="💰 Wallet\nBalance: $0.00\n\nPay per order:\nBybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\n\nSend payment screenshot after paying."
+        elif t=="📦 Orders": txt="📦 Orders\n"+("\n".join(f"{o['oid']}: {o['name']} - {o['status']}" for o in mine) if mine else "No orders yet. Tap 🛍️ Shop to buy.")
+        elif t=="👤 Profile": txt=f"👤 Profile\nName: {u.get('first_name','')}\nUsername: @{u.get('username','-')}\nID: {u['id']}\nOrders: {len(mine)}"
+        elif t=="📞 Contact": txt="📞 Contact\nSupport: @JLX1290\nChannel: t.me/NexAIHubStore"
+        elif t=="🌐 Language": txt="🌐 Language\nEnglish"
+        elif t=="💱 Currency": txt="💱 Currency\nUSD / USDT"
+        elif t=="🎁 Refer & Earn": txt=f"🎁 Refer & Earn\nYour link:\nhttps://t.me/NexAIHubStoreBot?start=ref{u['id']}\nShare it with friends."
+        else: txt="🔗 API\nAPI access for resellers.\nContact support: @JLX1290"
+        tg("sendMessage",{"chat_id":cid,"text":txt})
+    elif msg.get("text")=="/post" and msg["from"]["id"]==ADMIN_ID:
+        kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
+        tg("sendMessage",{"chat_id":"@NexAIHubStore","text":"🔥 Restocked!\n\n✨ Gemini Plus 12M\n📦 Current stock: available\n💵 Price: $1.98\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
+    elif msg.get("text") in ("💬 Support","💎💬 Support","/support"):
+        tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Support: @JLX1290\nChannel: t.me/NexAIHubStore"})
+    elif msg.get("photo") and ADMIN_ID:
+        tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
 def main():
     try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
     except: pass
@@ -30,76 +104,6 @@ def main():
             import time; time.sleep(5); continue
         for u in ups:
             offset=u["update_id"]+1
-            msg=u.get("message") or {}
-            cb=u.get("callback_query") or {}
-            if cb:
-                data=cb["data"]; chat=cb["message"]["chat"]["id"]; user=cb["from"]
-                if data.startswith("cat:"):
-                    cat=data[4:]; items=[]
-                    pass
-                    if cat=="all":
-                        for x in products(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
-                        for pid,(n,pr,c) in SMF.items(): items.append((n,pr,f"sbuy:{pid}"))
-                    else:
-                        for pid,(n,pr,c) in SMF.items():
-                            if c==cat: items.append((n,pr,f"sbuy:{pid}"))
-                        for x in products():
-                            if cat in x["name"].lower(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
-                    kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:60]]
-                    kb.append([{"text":"⬅️ Back","callback_data":"cat:all"}])
-                    tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
-                elif data.startswith("sbuy:"):
-                    pid=int(data[5:]); n,price,c=SMF[pid]
-                    oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"smf"}
-                    tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
-                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
-                elif data.startswith("rbuy:"):
-                    pid=data[5:]; xs=[y for y in rn_products() if str(y["productId"])==pid]; x=xs[0] if xs else {"name":"Out of stock","price":0}; price=round(float(x["price"])*1.2,2)
-                    oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":x["name"],"status":"Waiting payment","supplier":"renqis"}
-                    tg("sendMessage",{"chat_id":chat,"text":f"{x['name']}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
-                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {x['name']} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
-                elif data.startswith("buy:"):
-                    pid=data[4:]; ps=[x for x in products() if x["id"]==pid]; p=ps[0] if ps else {"name":"Out of stock"}
-                    oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username","")}
-                    tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
-                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}" ,"reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
-                elif data.startswith("approve:") and user["id"]==ADMIN_ID:
-                    oid=data[8:]; o=pending.get(oid)
-                    if o:
-                        if o.get("supplier")=="smf":
-                            r=smf_order(o["pid"],oid); val=r.get("delivered_info") or "\n".join(r.get("delivered_items",[])) or str(r)
-                            tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
-                        elif o.get("supplier")=="renqis":
-                            req=urllib.request.Request("https://api.renqis.online/api/reseller/v1/orders",data=json.dumps({"productId":int(o["pid"]),"quantity":1}).encode(),headers={"X-API-Key":RN_KEY,"Content-Type":"application/json","X-Idempotency-Key":oid,"User-Agent":"Mozilla/5.0"},method="POST")
-                            r=json.load(urllib.request.urlopen(req,timeout=30)); val=r.get("order",{}).get("value","")
-                            tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
-                        else:
-                            r=tv("/v1/orders","POST",{"product_id":o["pid"],"quantity":1},idem=oid)
-                            items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
-                        tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
-                tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
-            elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
-                kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
-                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
-                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
-            elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API"):
-                u=msg["from"]; t=msg["text"]; cid=msg["chat"]["id"]
-                mine=[o for o in pending.values() if o["chat"]==cid]
-                if t=="💰 Wallet": txt="💰 Wallet\nBalance: $0.00\n\nPay per order:\nBybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\n\nSend payment screenshot after paying."
-                elif t=="📦 Orders": txt="📦 Orders\n"+("\n".join(f"{o['oid']}: {o['name']} - {o['status']}" for o in mine) if mine else "No orders yet. Tap 🛍️ Shop to buy.")
-                elif t=="👤 Profile": txt=f"👤 Profile\nName: {u.get('first_name','')}\nUsername: @{u.get('username','-')}\nID: {u['id']}\nOrders: {len(mine)}"
-                elif t=="📞 Contact": txt="📞 Contact\nSupport: @JLX1290\nChannel: t.me/NexAIHubStore"
-                elif t=="🌐 Language": txt="🌐 Language\nEnglish"
-                elif t=="💱 Currency": txt="💱 Currency\nUSD / USDT"
-                elif t=="🎁 Refer & Earn": txt=f"🎁 Refer & Earn\nYour link:\nhttps://t.me/NexAIHubStoreBot?start=ref{u['id']}\nShare it with friends."
-                else: txt="🔗 API\nAPI access for resellers.\nContact support: @JLX1290"
-                tg("sendMessage",{"chat_id":cid,"text":txt})
-            elif msg.get("text")=="/post" and msg["from"]["id"]==ADMIN_ID:
-                kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
-                tg("sendMessage",{"chat_id":"@NexAIHubStore","text":"🔥 Restocked!\n\n✨ Gemini Plus 12M\n📦 Current stock: available\n💵 Price: $1.98\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
-            elif msg.get("text") in ("💬 Support","💎💬 Support","/support"):
-                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Support: @JLX1290\nChannel: t.me/NexAIHubStore"})
-            elif msg.get("photo") and ADMIN_ID:
-                tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
+            try: handle(u)
+            except Exception as e: print("update error",e)
 if __name__=="__main__": main()
-# menu
