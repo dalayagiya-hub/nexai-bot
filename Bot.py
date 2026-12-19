@@ -138,20 +138,21 @@ def handle(u):
         tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
 
 def broadcast(text,kb):
+    # Channel only: DMing every bot user on each restock/postall is spam and gets the bot blocked.
     tg("sendMessage",{"chat_id":"@NexAIHubStore","text":text,"reply_markup":{"inline_keyboard":kb}})
-    for uid in load_users():
-        tg("sendMessage",{"chat_id":uid,"text":text,"reply_markup":{"inline_keyboard":kb}})
 def restock_loop():
-    prev={}
+    prev={}; last_post={}  # per-product cooldown so one item cannot post every 10 minutes
     while True:
         try:
             cur={}
             for x in tv("/v1/products")["products"]:
                 if x["id"] in SELL:
                     st=int(x.get("stock") or 0); cur[x["id"]]=st
-                    if x["id"] in prev and st>prev[x["id"]]:
+                    if x["id"] in prev and st>prev[x["id"]] and time.time()-last_post.get(x["id"],0)>=10800:
+                        last_post[x["id"]]=time.time()
                         kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}]]
-                        broadcast(f"🔥 Restocked!\n\n✨ {x['name']}\n➕ Added: {st-prev[x['id']]}\n📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb)
+                        added=f"➕ Added: {st-prev[x['id']]}\n" if prev[x["id"]]>0 else ""
+                        broadcast(f"🔥 Restocked!\n\n✨ {x['name']}\n{added}📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb)
             try:
                 req=urllib.request.Request("https://shop.smfollows.com/api/v1/products",headers={"Authorization":f"Bearer {SMF_KEY}","User-Agent":"Mozilla/5.0"})
                 data=json.load(urllib.request.urlopen(req,timeout=60))
@@ -160,10 +161,12 @@ def restock_loop():
                     pid=int(x.get("id") or x.get("product_id") or 0)
                     if pid in SMF:
                         st=int(x.get("stock") or 0); key=f"smf{pid}"; cur[key]=st
-                        if key in prev and st>prev[key]:
+                        if key in prev and st>prev[key] and time.time()-last_post.get(key,0)>=10800:
+                            last_post[key]=time.time()
                             n,pr,c=SMF[pid]
                             kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_smf{pid}","style":"success"}]]
-                            broadcast(f"🔥 Restocked!\n\n✨ {n}\n➕ Added: {st-prev[key]}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb)
+                            added=f"➕ Added: {st-prev[key]}\n" if prev[key]>0 else ""
+                            broadcast(f"🔥 Restocked!\n\n✨ {n}\n{added}📦 Current stock: {st}\n💵 Price: ${pr:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb)
             except Exception as e: print("smf restock error",e)
             prev=cur
         except Exception as e: print("restock error",e)
