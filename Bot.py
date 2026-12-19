@@ -1,4 +1,4 @@
-import os, json, urllib.request, uuid
+import os, json, urllib.request, uuid, threading, time
 BOT_TOKEN=os.environ["BOT_TOKEN"]; TV_KEY=os.environ["TOOLVERIO_KEY"]; RN_KEY=os.environ.get("RENQIS_KEY",""); SMF_KEY=os.environ.get("SMF_KEY",""); ADMIN_ID=int(os.environ.get("ADMIN_ID","0"))
 SELL={"p30":5.38,"p29":1.70,"p68":0.99,"p71":1.44,"p72":0.90,"p73":2.81,"p65":1.98,"p76":6.19,"p18":1.94,"p63":7.15,"p33":1.62,"p39":3.11,"p35":1.06,"p51":0.47,"p75":2.38,"p27":0.97,"p25":8.99,"p55":0.53,"p21":0.06}
 def tg(method,data):
@@ -94,9 +94,25 @@ def handle(u):
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Support: @JLX1290\nChannel: t.me/NexAIHubStore"})
     elif msg.get("photo") and ADMIN_ID:
         tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
+
+def restock_loop():
+    prev={}
+    while True:
+        try:
+            cur={}
+            for x in tv("/v1/products")["products"]:
+                if x["id"] in SELL:
+                    st=int(x.get("stock") or 0); cur[x["id"]]=st
+                    if x["id"] in prev and st>prev[x["id"]]:
+                        kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
+                        tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {x['name']}\n➕ Added: {st-prev[x['id']]}\n📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
+            prev=cur
+        except Exception as e: print("restock error",e)
+        time.sleep(600)
 def main():
     try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
     except: pass
+    threading.Thread(target=restock_loop,daemon=True).start()
     offset=0
     while True:
         try: ups=tg("getUpdates",{"offset":offset,"timeout":25}).get("result",[])
