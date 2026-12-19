@@ -32,8 +32,7 @@ def main():
                 data=cb["data"]; chat=cb["message"]["chat"]["id"]; user=cb["from"]
                 if data.startswith("cat:"):
                     cat=data[4:]; items=[]
-                    for x in rn_products():
-                        if cat=="all" or cat in x["name"].lower(): items.append((x["name"],round(float(x["price"])*1.2,2),f"rbuy:{x['productId']}"))
+                    pass
                     if cat=="all":
                         for x in products(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
                     kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:40]]
