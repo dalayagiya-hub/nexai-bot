@@ -13,7 +13,7 @@ def products():
     return [p for p in tv("/v1/products")["products"] if p["id"] in SELL and p.get("in_stock")]
 pending={}
 def main():
-    try: tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
+    try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
     except: pass
     offset=0
     while True:
