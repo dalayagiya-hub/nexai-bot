@@ -48,3 +48,4 @@ def main():
             elif msg.get("photo") and ADMIN_ID:
                 tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
 if __name__=="__main__": main()
+# menu
