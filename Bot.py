@@ -25,8 +25,8 @@ def main():
                 if data.startswith("buy:"):
                     pid=data[4:]; p=[x for x in products() if x["id"]==pid][0]
                     oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username","")}
-                    tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Binance Pay / USDT, then send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
-                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
+                    tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nOr USDT BEP20. Then send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}" ,"reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
                 elif data.startswith("approve:") and user["id"]==ADMIN_ID:
                     oid=data[8:]; o=pending.get(oid)
                     if o:
@@ -35,7 +35,7 @@ def main():
                         tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
                 tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
             elif msg.get("text","").startswith("/start"):
-                kb=[[{"text":f"{p['name'][:40]} - ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
+                kb=[[{"text":f"{p['name'][:40]} — ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Welcome to NexAI Store\nAI tools at low prices. Delivery after payment is confirmed.","reply_markup":{"inline_keyboard":kb}})
             elif msg.get("photo") and ADMIN_ID:
                 tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
