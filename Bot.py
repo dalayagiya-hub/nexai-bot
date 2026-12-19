@@ -43,7 +43,17 @@ def main():
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
             elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API"):
-                tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":msg["text"]+"\nComing soon.\nSupport: @JLX1290"})
+                u=msg["from"]; t=msg["text"]; cid=msg["chat"]["id"]
+                mine=[o for o in pending.values() if o["chat"]==cid]
+                if t=="💰 Wallet": txt="💰 Wallet\nBalance: $0.00\n\nPay per order:\nBybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\n\nSend payment screenshot after paying."
+                elif t=="📦 Orders": txt="📦 Orders\n"+("\n".join(f"{o['oid']}: {o['name']} - {o['status']}" for o in mine) if mine else "No orders yet. Tap 🛍️ Shop to buy.")
+                elif t=="👤 Profile": txt=f"👤 Profile\nName: {u.get('first_name','')}\nUsername: @{u.get('username','-')}\nID: {u['id']}\nOrders: {len(mine)}"
+                elif t=="📞 Contact": txt="📞 Contact\nSupport: @JLX1290\nChannel: t.me/NexAIHubStore"
+                elif t=="🌐 Language": txt="🌐 Language\nEnglish"
+                elif t=="💱 Currency": txt="💱 Currency\nUSD / USDT"
+                elif t=="🎁 Refer & Earn": txt=f"🎁 Refer & Earn\nYour link:\nhttps://t.me/NexAIHubStoreBot?start=ref{u['id']}\nShare it with friends."
+                else: txt="🔗 API\nAPI access for resellers.\nContact support: @JLX1290"
+                tg("sendMessage",{"chat_id":cid,"text":txt})
             elif msg.get("text")=="/post" and msg["from"]["id"]==ADMIN_ID:
                 kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
                 tg("sendMessage",{"chat_id":"@NexAIHubStore","text":"🔥 Restocked!\n\n✨ Gemini Plus 12M\n📦 Current stock: available\n💵 Price: $1.98\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
