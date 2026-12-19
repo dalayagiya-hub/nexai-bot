@@ -105,7 +105,20 @@ def restock_loop():
                     st=int(x.get("stock") or 0); cur[x["id"]]=st
                     if x["id"] in prev and st>prev[x["id"]]:
                         kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
-                        tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {x['name']}\n➕ Added: {st-prev[x['id']]}\n📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
+                        tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {x['name']}\n➕ Added: {st-prev[x['id']]}\n📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f} (Rs. {SELL[x['id']]*333:.0f})\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
+            try:
+                req=urllib.request.Request("https://shop.smfollows.com/api/v1/products",headers={"Authorization":f"Bearer {SMF_KEY}","User-Agent":"Mozilla/5.0"})
+                data=json.load(urllib.request.urlopen(req,timeout=60))
+                items=data if isinstance(data,list) else data.get("products",data.get("data",[]))
+                for x in items:
+                    pid=int(x.get("id") or x.get("product_id") or 0)
+                    if pid in SMF:
+                        st=int(x.get("stock") or 0); key=f"smf{pid}"; cur[key]=st
+                        if key in prev and st>prev[key]:
+                            n,pr,c=SMF[pid]
+                            kb=[[{"text":"🛒 Buy now","url":"https://t.me/NexAIHubStoreBot","style":"success"}],[{"text":"🛍️ Open item","url":"https://t.me/NexAIHubStoreBot","style":"success"}]]
+                            tg("sendMessage",{"chat_id":"@NexAIHubStore","text":f"🔥 Restocked!\n\n✨ {n}\n➕ Added: {st-prev[key]}\n📦 Current stock: {st}\n💵 Price: ${pr:.2f} (Rs. {pr*333:.0f})\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.","reply_markup":{"inline_keyboard":kb}})
+            except Exception as e: print("smf restock error",e)
             prev=cur
         except Exception as e: print("restock error",e)
         time.sleep(600)
