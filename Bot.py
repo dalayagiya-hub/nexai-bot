@@ -1,5 +1,5 @@
 import os, json, urllib.request, uuid
-BOT_TOKEN=os.environ["BOT_TOKEN"]; TV_KEY=os.environ["TOOLVERIO_KEY"]; RN_KEY=os.environ.get("RENQIS_KEY",""); ADMIN_ID=int(os.environ.get("ADMIN_ID","0"))
+BOT_TOKEN=os.environ["BOT_TOKEN"]; TV_KEY=os.environ["TOOLVERIO_KEY"]; RN_KEY=os.environ.get("RENQIS_KEY",""); SMF_KEY=os.environ.get("SMF_KEY",""); ADMIN_ID=int(os.environ.get("ADMIN_ID","0"))
 SELL={"p30":5.38,"p29":1.70,"p68":0.99,"p71":1.44,"p72":0.90,"p73":2.81,"p65":1.98,"p76":6.19,"p18":1.94,"p63":7.15,"p33":1.62,"p39":3.11,"p35":1.06,"p51":0.47,"p75":2.38,"p27":0.97,"p25":8.99,"p55":0.53,"p21":0.06}
 def tg(method,data):
     req=urllib.request.Request(f"https://api.telegram.org/bot{BOT_TOKEN}/{method}",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
@@ -15,6 +15,10 @@ def rn_products():
     if not RN_KEY: return []
     req=urllib.request.Request("https://api.renqis.online/api/reseller/v1/products",headers={"X-API-Key":RN_KEY,"User-Agent":"Mozilla/5.0"})
     return [x for x in json.load(urllib.request.urlopen(req,timeout=30)).get("products",[]) if x.get("inStock")]
+SMF={21:("ChatGPT Plus 1M UPI No Warranty",2.57,"chatgpt"),52:("ChatGPT Go 1M 25D Warranty",1.80,"chatgpt"),102:("Gemini Plus Student 12M",1.98,"gemini"),99:("Gemini Pro 3M No Card",3.69,"gemini"),73:("Gemini Plus 6M No Card",3.85,"gemini"),75:("CapCut Pro 7D Full Warranty",0.50,"capcut"),1:("CapCut Pro 1M 25D Warranty",1.93,"capcut"),74:("CapCut Pro 1M Full Warranty",1.93,"capcut"),95:("Canva Pro Slot 3 Years No Warranty",0.29,"design"),10:("Canva Pro Slot 3 Years 1Y Warranty",1.06,"design"),98:("Surfshark VPN 2 Months 1 Device",1.49,"vpn"),101:("Surfshark VPN 1M Full Warranty",1.49,"vpn"),37:("Surfshark VPN 2M Unlimited Device",3.49,"vpn"),14:("NordVPN 1M 25D Warranty",2.69,"vpn"),61:("HMA VPN Key 20-30D",1.55,"vpn"),92:("ExpressVPN 1 Month",1.99,"vpn"),96:("Proton VPN 1M 25D Warranty",2.38,"vpn"),46:("LinkedIn Career Premium 3M",1.49,"design"),47:("Amazon Prime 1M",0.99,"design"),58:("Crunchyroll Premium 1M",0.79,"design"),63:("Spotify Premium 3M Redeem Link",0.49,"design"),93:("Spotify Premium Account 3M",1.79,"design"),68:("Notion Business 3M Coupon",0.72,"design"),94:("Microsoft Office 365 Plus 12M",0.79,"design"),54:("Duolingo Super 12M Coupon",0.69,"design"),91:("Kling Standard 660-1000 Credits 1M",5.99,"video"),103:("Veo3 Flow 45K Credits 25D Warranty",6.19,"video")}
+def smf_order(pid,oid):
+    req=urllib.request.Request("https://shop.smfollows.com/api/v1/orders/create",data=json.dumps({"product_id":int(pid),"quantity":1,"request_id":oid}).encode(),headers={"Authorization":f"Bearer {SMF_KEY}","Content-Type":"application/json","User-Agent":"Mozilla/5.0"},method="POST")
+    return json.load(urllib.request.urlopen(req,timeout=60))
 pending={}
 def main():
     try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
@@ -35,9 +39,20 @@ def main():
                     pass
                     if cat=="all":
                         for x in products(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
+                        for pid,(n,pr,c) in SMF.items(): items.append((n,pr,f"sbuy:{pid}"))
+                    else:
+                        for pid,(n,pr,c) in SMF.items():
+                            if c==cat: items.append((n,pr,f"sbuy:{pid}"))
+                        for x in products():
+                            if cat in x["name"].lower(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
                     kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:40]]
                     kb.append([{"text":"⬅️ Back","callback_data":"cat:all"}])
                     tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
+                elif data.startswith("sbuy:"):
+                    pid=int(data[5:]); n,price,c=SMF[pid]
+                    oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"smf"}
+                    tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+                    if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
                 elif data.startswith("rbuy:"):
                     pid=data[5:]; x=[y for y in rn_products() if str(y["productId"])==pid][0]; price=round(float(x["price"])*1.2,2)
                     oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":x["name"],"status":"Waiting payment","supplier":"renqis"}
@@ -51,7 +66,10 @@ def main():
                 elif data.startswith("approve:") and user["id"]==ADMIN_ID:
                     oid=data[8:]; o=pending.get(oid)
                     if o:
-                        if o.get("supplier")=="renqis":
+                        if o.get("supplier")=="smf":
+                            r=smf_order(o["pid"],oid); val=r.get("delivered_info") or "\n".join(r.get("delivered_items",[])) or str(r)
+                            tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
+                        elif o.get("supplier")=="renqis":
                             req=urllib.request.Request("https://api.renqis.online/api/reseller/v1/orders",data=json.dumps({"productId":int(o["pid"]),"quantity":1}).encode(),headers={"X-API-Key":RN_KEY,"Content-Type":"application/json","X-Idempotency-Key":oid,"User-Agent":"Mozilla/5.0"},method="POST")
                             r=json.load(urllib.request.urlopen(req,timeout=30)); val=r.get("order",{}).get("value","")
                             tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
