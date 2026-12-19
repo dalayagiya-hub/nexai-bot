@@ -32,13 +32,17 @@ def main():
                 data=cb["data"]; chat=cb["message"]["chat"]["id"]; user=cb["from"]
                 if data.startswith("cat:"):
                     cat=data[4:]; items=[]
+                    FRIEND={"gemini plus 12":2.20,"chatgpt plus 1m upi":2.86,"grok plus 1":4.56}
                     for x in rn_products():
-                        if cat=="all" or cat in x["name"].lower(): items.append((x["name"],round(float(x["price"])*1.2,2),f"rbuy:{x['productId']}"))
+                        cost=float(x["price"]); sell=None
+                        for k,v in FRIEND.items():
+                            if k in x["name"].lower() and round(v*0.9,2)>cost: sell=round(v*0.9,2)
+                        if sell and (cat=="all" or cat in x["name"].lower()): items.append((x["name"],sell,f"rbuy:{x['productId']}"))
                     kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:30]]
                     kb.append([{"text":"⬅️ Back","callback_data":"cat:all"}])
                     tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
                 elif data.startswith("rbuy:"):
-                    pid=data[5:]; x=[y for y in rn_products() if str(y["productId"])==pid][0]; price=round(float(x["price"])*1.2,2)
+                    pid=data[5:]; x=[y for y in rn_products() if str(y["productId"])==pid][0]; price={"386":1.98,"250":2.57,"404":4.10}.get(pid,round(float(x["price"])*1.2,2))
                     oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":x["name"],"status":"Waiting payment","supplier":"renqis"}
                     tg("sendMessage",{"chat_id":chat,"text":f"{x['name']}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
                     if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {x['name']} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
