@@ -39,7 +39,7 @@ def main():
                         tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
                 tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
             elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
-                kb=[[{"text":f"{p['name'][:40]} - ${SELL[p['id']]:.2f}","callback_data":f"buy:{p['id']}"}] for p in products()]
+                kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
                 tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
             elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API"):
