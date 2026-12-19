@@ -25,7 +25,7 @@ def main():
                 if data.startswith("buy:"):
                     pid=data[4:]; p=[x for x in products() if x["id"]==pid][0]
                     oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username","")}
-                    tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nOr USDT BEP20. Then send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+                    tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze Then send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
                     if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}" ,"reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
                 elif data.startswith("approve:") and user["id"]==ADMIN_ID:
                     oid=data[8:]; o=pending.get(oid)
