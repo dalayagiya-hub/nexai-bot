@@ -45,7 +45,7 @@ def main():
                             if c==cat: items.append((n,pr,f"sbuy:{pid}"))
                         for x in products():
                             if cat in x["name"].lower(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
-                    kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:40]]
+                    kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:60]]
                     kb.append([{"text":"⬅️ Back","callback_data":"cat:all"}])
                     tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
                 elif data.startswith("sbuy:"):
