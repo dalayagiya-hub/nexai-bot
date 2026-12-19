@@ -79,14 +79,16 @@ def handle(u):
         elif param in SELL:
             ps=[x for x in products() if x["id"]==param]; n=ps[0]["name"] if ps else param; pr=SELL[param]
             tg("sendMessage",{"chat_id":cid,"text":f"✨ {n}\n💵 Price: ${pr:.2f}\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":[[{"text":"🛒 Buy now","callback_data":f"buy:{param}","style":"success"}]]}})
-    elif msg.get("text","").startswith(("/start","/menu")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
+    elif msg.get("text","").startswith(("/start","/menu","/products")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
         kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
-    elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API"):
-        u=msg["from"]; t=msg["text"]; cid=msg["chat"]["id"]
+    elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API","/wallet","/orders","/profile","/contact","/refer","/cancel","/admin"):
+        u=msg["from"]; t={"/wallet":"💰 Wallet","/orders":"📦 Orders","/profile":"👤 Profile","/contact":"📞 Contact","/refer":"🎁 Refer & Earn"}.get(msg["text"],msg["text"]); cid=msg["chat"]["id"]
         mine=[o for o in pending.values() if o["chat"]==cid]
-        if t=="💰 Wallet": txt="💰 Wallet\nBalance: $0.00\n\nPay per order:\nBybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\n\nSend payment screenshot after paying."
+        if t=="/cancel": txt="Cancelled."
+        elif t=="/admin": txt="Admin Panel\n/postall - post products to channel\n/post - test post" if u["id"]==ADMIN_ID else "Admin only."
+        elif t=="💰 Wallet": txt="💰 Wallet\nBalance: $0.00\n\nPay per order:\nBybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\n\nSend payment screenshot after paying."
         elif t=="📦 Orders": txt="📦 Orders\n"+("\n".join(f"{o['oid']}: {o['name']} - {o['status']}" for o in mine) if mine else "No orders yet. Tap 🛍️ Shop to buy.")
         elif t=="👤 Profile": txt=f"👤 Profile\nName: {u.get('first_name','')}\nUsername: @{u.get('username','-')}\nID: {u['id']}\nOrders: {len(mine)}"
         elif t=="📞 Contact": txt="📞 Contact\nSupport: @JLX1290\nChannel: t.me/NexAIHubStore"
@@ -148,7 +150,7 @@ def restock_loop():
         except Exception as e: print("restock error",e)
         time.sleep(600)
 def main():
-    try: tg("setChatMenuButton",{"menu_button":{"type":"web_app","text":"Shop","web_app":{"url":"https://muse.ai/s/ai-tools-shop-xlj6xk5xysxkf0xn/Ak-QImbdLRi0mY5LRqgzBt8Lr6aFiELyaXSaBvlYI4k"}}}); tg("setMyDescription",{"description":"NexAI Hub Store - Buy ChatGPT Plus, Gemini Plus, CapCut Pro, Claude API, Canva Pro, Spotify Premium, VPN and AI tools. Instant delivery after payment. Cheap digital subscriptions and premium accounts."}); tg("setMyShortDescription",{"short_description":"ChatGPT, Gemini, CapCut, Claude, Canva, Spotify - cheap AI tools, instant delivery"}); tg("setMyCommands",{"commands":[{"command":"start","description":"🔥🛒 Shop"},{"command":"support","description":"💎💬 Support"}]})
+    try: tg("setChatMenuButton",{"menu_button":{"type":"commands"}}); tg("setMyDescription",{"description":"NexAI Hub Store - Buy ChatGPT Plus, Gemini Plus, CapCut Pro, Claude API, Canva Pro, Spotify Premium, VPN and AI tools. Instant delivery after payment. Cheap digital subscriptions and premium accounts."}); tg("setMyShortDescription",{"short_description":"ChatGPT, Gemini, CapCut, Claude, Canva, Spotify - cheap AI tools, instant delivery"}); tg("setMyCommands",{"commands":[{"command":"start","description":"Start bot"},{"command":"products","description":"Show products"},{"command":"wallet","description":"Check balance"},{"command":"orders","description":"View your past orders"},{"command":"profile","description":"View your profile ID"},{"command":"contact","description":"Contact Admin"},{"command":"refer","description":"Refer & Earn"},{"command":"admin","description":"Admin Panel"},{"command":"cancel","description":"Cancel current step"}]})
     except: pass
     threading.Thread(target=restock_loop,daemon=True).start()
     offset=0
