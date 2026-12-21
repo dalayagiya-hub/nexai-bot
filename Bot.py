@@ -20,6 +20,7 @@ SMF={21:("ChatGPT Plus 1M UPI No Warranty",2.57,"chatgpt"),52:("ChatGPT Go 1M 25
 def smf_order(pid,oid):
     req=urllib.request.Request("https://shop.smfollows.com/api/v1/orders/create",data=json.dumps({"product_id":int(pid),"quantity":1,"request_id":oid}).encode(),headers={"Authorization":f"Bearer {SMF_KEY}","Content-Type":"application/json","User-Agent":"Mozilla/5.0"},method="POST")
     return json.load(urllib.request.urlopen(req,timeout=60))
+STARS={50:0.86,100:1.72,500:8.60}
 pending={}
 import os as _os
 def load_users():
@@ -43,14 +44,22 @@ def handle(u):
             if cat=="all":
                 for x in products(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
                 for pid,(n,pr,c) in SMF.items(): items.append((n,pr,f"sbuy:{pid}"))
+                for q,pr in STARS.items(): items.append((f"⭐ Telegram Stars {q}",pr,f"tbuy:{q}"))
             else:
                 for pid,(n,pr,c) in SMF.items():
                     if c==cat: items.append((n,pr,f"sbuy:{pid}"))
                 for x in products():
                     if cat in x["name"].lower(): items.append((x["name"],SELL[x["id"]],f"buy:{x['id']}"))
+                if cat=="telegram":
+                    for q,pr in STARS.items(): items.append((f"⭐ Telegram Stars {q}",pr,f"tbuy:{q}"))
             kb=[[{"text":f"{n[:38]} - ${pr:.2f} ✅","callback_data":cb2,"style":"success"}] for n,pr,cb2 in items[:60]]
             kb.append([{"text":"⬅️ Back","callback_data":"cat:all"}])
             tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
+        elif data.startswith("tbuy:"):
+            q=int(data[5:]); price=STARS[q]; n=f"⭐ Telegram Stars {q}"
+            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":q,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"stars","user":user.get("username","")}
+            tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot + your Telegram @username here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')} (manual Stars delivery)","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("sbuy:"):
             pid=int(data[5:]); n,price,c=SMF[pid]
             oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"smf"}
@@ -69,7 +78,10 @@ def handle(u):
         elif data.startswith("approve:") and user["id"]==ADMIN_ID:
             oid=data[8:]; o=pending.get(oid)
             if o:
-                if o.get("supplier")=="smf":
+                if o.get("supplier")=="stars":
+                    tg("sendMessage",{"chat_id":o["chat"],"text":f"Payment confirmed ✅\nYour {o['name']} will be sent to your @username shortly."})
+                    tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"MANUAL: send {o['pid']} Stars to buyer @{o.get('user','')} order {oid} via TgSuperstars."})
+                elif o.get("supplier")=="smf":
                     r=smf_order(o["pid"],oid); val=r.get("delivered_info") or "\n".join(r.get("delivered_items",[])) or str(r)
                     tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+str(val)[:3500]})
                 elif o.get("supplier")=="renqis":
@@ -91,7 +103,7 @@ def handle(u):
             tg("sendMessage",{"chat_id":cid,"text":f"✨ {n}\n💵 Price: ${pr:.2f}\n⚡ Instant delivery after payment","reply_markup":{"inline_keyboard":[[{"text":"🛒 Buy now","callback_data":f"buy:{param}","style":"success"}]]}})
     elif msg.get("text","").startswith(("/start","/menu","/products")) or msg.get("text")=="Menu" or msg.get("text") in ("🛒 Shop","🔥🛒 Shop","🛍️ Shop"):
         save_user(msg["from"]["id"])
-        kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
+        kb=[[{"text":"🤖 ChatGPT","callback_data":"cat:chatgpt"},{"text":"✨ Gemini","callback_data":"cat:gemini"},{"text":"⚡ Grok","callback_data":"cat:grok"}],[{"text":"💻 Codex API","callback_data":"cat:codex"},{"text":"🧠 Claude","callback_data":"cat:claude"},{"text":"🎬 Video AI","callback_data":"cat:video"}],[{"text":"🎨 Design","callback_data":"cat:design"},{"text":"🛡️ VPN","callback_data":"cat:vpn"},{"text":"✂️ CapCut","callback_data":"cat:capcut"}],[{"text":"⭐ Telegram Stars","callback_data":"cat:telegram"},{"text":"🔍 Search","callback_data":"cat:all"},{"text":"🛍️ All items","callback_data":"cat:all"}]]
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"🚀 Welcome to NexAI Store\nAI tools at low prices.\nDelivery after payment is confirmed.\n\nChoose a product:","reply_markup":{"keyboard":[[{"text":"🛍️ Shop"},{"text":"💰 Wallet"}],[{"text":"📦 Orders"},{"text":"👤 Profile"}],[{"text":"📞 Contact"},{"text":"🌐 Language"}],[{"text":"💱 Currency"}],[{"text":"🎁 Refer & Earn"},{"text":"🔗 API"}]],"resize_keyboard":True}})
         tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":"Products:","reply_markup":{"inline_keyboard":kb}})
     elif msg.get("text") in ("💰 Wallet","📦 Orders","👤 Profile","📞 Contact","🌐 Language","💱 Currency","🎁 Refer & Earn","🔗 API","/wallet","/orders","/profile","/contact","/refer","/cancel","/admin"):
