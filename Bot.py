@@ -22,6 +22,13 @@ def smf_order(pid,oid):
     return json.load(urllib.request.urlopen(req,timeout=60))
 STARS={50:0.86,100:1.72,500:8.60}
 pending={}
+import datetime
+def record_sale(o,price,cost=None):
+    try: sales=json.load(open("sales.json"))
+    except Exception: sales=[]
+    sales.append({"oid":o.get("oid",""),"name":o.get("name",""),"price":price,"cost":cost,"profit":(round(price-cost,2) if cost is not None else None),"chat":o.get("chat"),"date":datetime.date.today().isoformat()})
+    try: json.dump(sales,open("sales.json","w"))
+    except Exception: pass
 import os as _os
 def load_users():
     try: return set(json.load(open("users.json")))
@@ -57,12 +64,12 @@ def handle(u):
             tg("sendMessage",{"chat_id":chat,"text":"✨ Choose a product","reply_markup":{"inline_keyboard":kb}})
         elif data.startswith("tbuy:"):
             q=int(data[5:]); price=STARS[q]; n=f"⭐ Telegram Stars {q}"
-            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":q,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"stars","user":user.get("username","")}
+            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":q,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"stars","user":user.get("username",""),"price":price,"cost":None}
             tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot + your Telegram @username here.\nOrder ID: {oid}\nSupport: @JLX1290"})
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')} (manual Stars delivery)","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("sbuy:"):
             pid=int(data[5:]); n,price,c=SMF[pid]
-            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"smf"}
+            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"smf","price":price,"cost":None}
             tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("rbuy:"):
@@ -72,7 +79,7 @@ def handle(u):
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {x['name']} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("buy:"):
             pid=data[4:]; ps=[x for x in products() if x["id"]==pid]; p=ps[0] if ps else {"name":"Out of stock"}
-            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username","")}
+            oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username",""),"oid":oid,"name":p["name"],"status":"Waiting payment","price":SELL[pid],"cost":p.get("unit_price")}
             tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}" ,"reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("approve:") and user["id"]==ADMIN_ID:
@@ -91,7 +98,7 @@ def handle(u):
                 else:
                     r=tv("/v1/orders","POST",{"product_id":o["pid"],"quantity":1},idem=oid)
                     items=r.get("order",{}).get("items",[]); tg("sendMessage",{"chat_id":o["chat"],"text":"Delivered:\n\n"+"\n\n".join(items)[:3500]})
-                tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
+                record_sale(o,o.get("price",0),o.get("cost")); tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"Order {oid} delivered."})
         tg("answerCallbackQuery",{"callback_query_id":cb["id"]})
     elif msg.get("text","").startswith("/start buy_"):
         param=msg["text"].split("buy_",1)[1].strip(); cid=msg["chat"]["id"]
@@ -120,6 +127,14 @@ def handle(u):
         elif t=="🎁 Refer & Earn": txt=f"🎁 Refer & Earn\nYour link:\nhttps://t.me/NexAIHubStoreBot?start=ref{u['id']}\nShare it with friends."
         else: txt="🔗 API\nAPI access for resellers.\nContact support: @JLX1290"
         tg("sendMessage",{"chat_id":cid,"text":txt})
+    elif msg.get("text")=="/stats" and msg["from"]["id"]==ADMIN_ID:
+        try: sales=json.load(open("sales.json"))
+        except Exception: sales=[]
+        today=datetime.date.today().isoformat(); month=today[:7]
+        def agg(rows): return len(rows),sum(r["price"] for r in rows),sum(r["profit"] or 0 for r in rows)
+        dc,ds,dp=agg([r for r in sales if r["date"]==today]); mc,ms,mp=agg([r for r in sales if r["date"].startswith(month)]); tc,ts,tp=agg(sales)
+        customers=len(set(r["chat"] for r in sales)); users=len(load_users())
+        tg("sendMessage",{"chat_id":msg["chat"]["id"],"text":f"📊 NexAI Stats\n\nToday: {dc} orders, sales ${ds:.2f}, profit ${dp:.2f}\nThis month: {mc} orders, sales ${ms:.2f}, profit ${mp:.2f}\nAll time: {tc} orders, sales ${ts:.2f}, profit ${tp:.2f}\nCustomers: {customers}\nBot users: {users}\nPending orders: {len(pending)}"})
     elif msg.get("text")=="/cleanup" and msg["from"]["id"]==ADMIN_ID:
         for mid in [25,27,29,31,33,35,37,39]:
             tg("deleteMessage",{"chat_id":"@NexAIHubStore","message_id":mid})
