@@ -65,22 +65,22 @@ def handle(u):
         elif data.startswith("tbuy:"):
             q=int(data[5:]); price=STARS[q]; n=f"⭐ Telegram Stars {q}"
             oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":q,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"stars","user":user.get("username",""),"price":price,"cost":None}
-            tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot + your Telegram @username here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPayment details: ask support @JLX1290\nThen send payment screenshot + your Telegram @username here.\nOrder ID: {oid}\nSupport: @JLX1290"})
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')} (manual Stars delivery)","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("sbuy:"):
             pid=int(data[5:]); n,price,c=SMF[pid]
             oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":n,"status":"Waiting payment","supplier":"smf","price":price,"cost":None}
-            tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            tg("sendMessage",{"chat_id":chat,"text":f"{n}\nPrice: ${price:.2f}\nPayment details: ask support @JLX1290\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {n} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("rbuy:"):
             pid=data[5:]; xs=[y for y in rn_products() if str(y["productId"])==pid]; x=xs[0] if xs else {"name":"Out of stock","price":0}; price=round(float(x["price"])*1.2,2)
             oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"oid":oid,"name":x["name"],"status":"Waiting payment","supplier":"renqis"}
-            tg("sendMessage",{"chat_id":chat,"text":f"{x['name']}\nPrice: ${price:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            tg("sendMessage",{"chat_id":chat,"text":f"{x['name']}\nPrice: ${price:.2f}\nPayment details: ask support @JLX1290\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {x['name']} ${price:.2f} from @{user.get('username','')}","reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("buy:"):
             pid=data[4:]; ps=[x for x in products() if x["id"]==pid]; p=ps[0] if ps else {"name":"Out of stock"}
             oid=str(uuid.uuid4())[:8]; pending[oid]={"pid":pid,"chat":chat,"user":user.get("username",""),"oid":oid,"name":p["name"],"status":"Waiting payment","price":SELL[pid],"cost":p.get("unit_price")}
-            tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPay via Bybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
+            tg("sendMessage",{"chat_id":chat,"text":f"{p['name']}\nPrice: ${SELL[pid]:.2f}\nPayment details: ask support @JLX1290\nThen send payment screenshot here.\nOrder ID: {oid}\nSupport: @JLX1290"})
             if ADMIN_ID: tg("sendMessage",{"chat_id":ADMIN_ID,"text":f"New order {oid}: {p['name']} ${SELL[pid]:.2f} from @{user.get('username','')}" ,"reply_markup":{"inline_keyboard":[[{"text":"Approve & Deliver","callback_data":f"approve:{oid}"},{"text":"Reject","callback_data":f"reject:{oid}"}]]}})
         elif data.startswith("approve:") and user["id"]==ADMIN_ID:
             oid=data[8:]; o=pending.get(oid)
@@ -118,7 +118,7 @@ def handle(u):
         mine=[o for o in pending.values() if o["chat"]==cid]
         if t=="/cancel": txt="Cancelled."
         elif t=="/admin": txt="Admin Panel\n/postall - post products to channel\n/post - test post" if u["id"]==ADMIN_ID else "Admin only."
-        elif t=="💰 Wallet": txt="💰 Wallet\nBalance: $0.00\n\nPay per order:\nBybit UID: 557016704\nUSDT TRC20: TKKTYdtDwEZMUy5U9V34xmkfNVxUS9LQze\n\nSend payment screenshot after paying."
+        elif t=="💰 Wallet": txt="💰 Wallet\nBalance: $0.00\n\nPayment details: ask support @JLX1290\n\nSend payment screenshot after paying."
         elif t=="📦 Orders": txt="📦 Orders\n"+("\n".join(f"{o['oid']}: {o['name']} - {o['status']}" for o in mine) if mine else "No orders yet. Tap 🛍️ Shop to buy.")
         elif t=="👤 Profile": txt=f"👤 Profile\nName: {u.get('first_name','')}\nUsername: @{u.get('username','-')}\nID: {u['id']}\nOrders: {len(mine)}"
         elif t=="📞 Contact": txt="📞 Contact\nSupport: @JLX1290\nChannel: t.me/NexAIHubStore"
