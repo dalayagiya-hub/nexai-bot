@@ -43,6 +43,11 @@ def handle(u):
     offset=u["update_id"]+1
     msg=u.get("message") or {}
     cb=u.get("callback_query") or {}
+    try:
+        _chat=(msg.get("chat") or (cb.get("message") or {}).get("chat") or {})
+        _from=(msg.get("from") or cb.get("from") or {})
+        if _chat.get("type")=="private" and _from.get("id"): save_user(_from["id"])
+    except Exception: pass
     if cb:
         data=cb["data"]; chat=cb["message"]["chat"]["id"]; user=cb["from"]
         if data.startswith("cat:"):
@@ -164,9 +169,16 @@ def handle(u):
     elif msg.get("photo") and ADMIN_ID:
         tg("forwardMessage",{"chat_id":ADMIN_ID,"from_chat_id":msg["chat"]["id"],"message_id":msg["message_id"]})
 
-def broadcast(text,kb):
-    # Channel only: DMing every bot user on each restock/postall is spam and gets the bot blocked.
+def broadcast(text,kb,dm=False):
     tg("sendMessage",{"chat_id":"@NexAIHubStore","text":text,"reply_markup":{"inline_keyboard":kb}})
+    if dm:
+        # Restock DM to everyone who started the bot, like the friend's store bot.
+        # /postall stays channel-only so users never get 46 DMs at once.
+        recipients=load_users()
+        if ADMIN_ID: recipients.add(ADMIN_ID)
+        for uid in recipients:
+            tg("sendMessage",{"chat_id":uid,"text":text,"reply_markup":{"inline_keyboard":kb}})
+            time.sleep(0.05)
 def restock_loop():
     prev={}; last_post={}  # per-product cooldown so one item cannot post every 10 minutes
     while True:
@@ -175,11 +187,11 @@ def restock_loop():
             for x in tv("/v1/products")["products"]:
                 if x["id"] in SELL:
                     st=int(x.get("stock") or 0); cur[x["id"]]=st
-                    if x["id"] in prev and st>prev[x["id"]] and time.time()-last_post.get(x["id"],0)>=10800:
+                    if x["id"] in prev and st>prev[x["id"]] and time.time()-last_post.get(x["id"],0)>=3600:
                         last_post[x["id"]]=time.time()
                         kb=[[{"text":"🛒 Buy now","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}],[{"text":"🛍️ Open item","url":f"https://t.me/NexAIHubStoreBot?start=buy_{x['id']}","style":"success"}]]
-                        added=f"➕ Added: {st-prev[x['id']]}\n" if prev[x["id"]]>0 else ""
-                        broadcast(f"🔥 Restocked!\n\n✨ {x['name']}\n{added}📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb)
+                        added=f"➕ Added: {st-prev[x['id']]}\n"
+                        broadcast(f"🔥 Restocked!\n\n✨ {x['name']}\n{added}📦 Current stock: {st}\n💵 Price: ${SELL[x['id']]:.2f}\n\n⚡ Instant delivery after payment\n🎟️ Limited stock available\n\n🛡️ All links are checked before delivery.",kb,dm=True)
             try:
                 req=urllib.request.Request("https://shop.smfollows.com/api/v1/products",headers={"Authorization":f"Bearer {SMF_KEY}","User-Agent":"Mozilla/5.0"})
                 data=json.load(urllib.request.urlopen(req,timeout=60))
